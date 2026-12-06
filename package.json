@@ -33,7 +33,7 @@
     "test": "vite --open /tests/"
   },
   "devDependencies": {
-    "vite": "^8.3.8"
+    "vite": "^8.4.0"
   },
   "dependencies": {
     "libheif-js": "1.23.5"
