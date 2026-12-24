@@ -38,11 +38,8 @@ everything keeps working without any of them.
 
 </details>
 
-<!-- live-links -->
 **Live:** [gitguy268.github.io/pikado](https://gitguy268.github.io/pikado/) · [pikado-gules.vercel.app](https://pikado-gules.vercel.app)
-<!-- /live-links -->
 
-<!-- run-steps:start -->
 ## Run it locally, step by step
 
 1. **Install [Node.js](https://nodejs.org) 22** or newer.
@@ -67,7 +64,6 @@ everything keeps working without any of them.
    ```
 
 5. **Open <http://localhost:5173/>** in your browser. Press `Ctrl+C` in the terminal to stop.
-<!-- run-steps:end -->
 
 ## Quick start
 
