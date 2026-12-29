@@ -584,9 +584,11 @@ into the ordinary mesh, freezing protects a region from a slider exactly as it
 protects one from a brush, and a slider back at zero undoes itself exactly —
 they are settings, not strokes, so the mesh is rebuilt rather than accumulated.
 
-The face is **the region you are working on**: select a face and the sliders act
-on it. There is no automatic detection, and that is a deliberate absence rather
-than an oversight — see the limitations at the end.
+Press **Find Face** and the sliders act on the largest face; press it again for
+the next one. The detector ([YuNet](https://huggingface.co/opencv/face_detection_yunet),
+0.2 MB) runs in your browser and loads the first time you press the button,
+together with a 15 MB runtime. You can also select a face before opening Liquify,
+and the sliders act on that region.
 
 </details>
 
@@ -792,13 +794,9 @@ Stated plainly so you don't find out by clicking:
   would honour one — a control that stored a number and moved nothing would be
   worse than its absence. Duplicate the layer to move something, or animate
   opacity to cross-fade.
-- **Face detection.** Liquify has the face-aware sliders — sixteen of them,
-  covering eyes, nose, mouth and face shape — but nothing finds the face for
-  you: select it, and the sliders act on that region. There is no
-  `FaceDetector` in browsers we can rely on, and a landmark model is a table of
-  trained coefficients rather than something that can be written from first
-  principles. A detector that looks implemented and finds nothing would be
-  worse than none, because you would blame the photograph.
+- **Faces at an angle.** Find Face gives the eyes, nose and mouth corners, not a
+  full outline, and the face-aware sliders assume an upright face seen from the
+  front. On a tilted face or a profile they land less precisely.
 - **How Adobe reads our PSDs.** A Pikado → PSD → Pikado round trip is lossless
   and byte-identical from the first save onward, and that is verified: layers,
   groups, masks, blend modes, fill opacity, layer styles (`lfx2`), live text

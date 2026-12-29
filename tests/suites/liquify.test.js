@@ -368,3 +368,43 @@ suite('liquify / face sliders move the feature they name and nothing else', asyn
   t.ok(guess.width > 0 && guess.height > 0, 'the starting box is usable');
   t.ok(guess.x >= 0 && guess.y >= 0 && guess.x + guess.width <= W, 'and inside the image');
 });
+
+suite('liquify / Find Face puts the eye and mouth regions on a real face', async (t) => {
+  const { findFaces } = await import('/src/ai/face-finder.js');
+  const { faceBoxFromLandmarks, faceRegions } = await import('/src/filters/face-liquify.js');
+  // tests/fixtures/astronaut.jpg: NASA portrait of Eileen Collins, public domain.
+  const photo = await createImageBitmap(await (await fetch('/tests/fixtures/astronaut.jpg')).blob());
+  const faces = await findFaces(photo);
+  t.eq(faces.length, 1, 'finds the one face');
+  const [f] = faces;
+  const R = faceRegions(faceBoxFromLandmarks(f.landmarks));
+  const near = (region, point) => Math.hypot(region.cx - point.x, region.cy - point.y) < f.width * 0.06;
+  t.ok(near(R.left, f.landmarks[0]) && near(R.right, f.landmarks[1]), 'the eye regions sit on the eyes');
+  t.ok(Math.abs(R.mouth.cy - (f.landmarks[3].y + f.landmarks[4].y) / 2) < f.height * 0.02, 'the mouth region sits on the mouth');
+
+  // Through the filter itself: the found face, not the centre of the picture, is what moves.
+  const { runFilter } = await import('/src/filters/registry.js');
+  const wide = document.createElement('canvas');
+  wide.width = photo.width * 3;
+  wide.height = photo.height;
+  const ctx = wide.getContext('2d');
+  for (let x = 0; x < photo.width * 2; x += 8) { ctx.fillStyle = x % 16 ? '#fff' : '#000'; ctx.fillRect(x, 0, 8, wide.height); }
+  ctx.drawImage(photo, photo.width * 2, 0);
+  const source = ctx.getImageData(0, 0, wide.width, wide.height);
+  const [moved] = await findFaces(wide);
+  const b = faceBoxFromLandmarks(moved.landmarks);
+  const face = { x: b.x / wide.width, y: b.y / wide.height, width: b.width / wide.width, height: b.height / wide.height };
+  const params = { face, eyeSize: 100 };
+  const result = await runFilter('liquify', new ImageData(new Uint8ClampedArray(source.data), wide.width, wide.height), params, {});
+  const changed = (x0, x1) => {
+    let n = 0;
+    for (let y = 0; y < wide.height; y++) for (let x = x0; x < x1; x++) if (result.data[(y * wide.width + x) * 4] !== source.data[(y * wide.width + x) * 4]) n++;
+    return n;
+  };
+  t.ok(changed(photo.width * 2, wide.width) > 100, 'Eye Size changes the found face');
+  t.eq(changed(0, photo.width * 2), 0, 'and nothing outside it');
+
+  const blank = document.createElement('canvas');
+  blank.width = blank.height = 300;
+  t.eq((await findFaces(blank)).length, 0, 'finds nothing in an empty picture');
+});
