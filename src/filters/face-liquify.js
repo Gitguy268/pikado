@@ -7,13 +7,8 @@
  * mesh, so everything downstream (freezing, reconstruct, the single inverse
  * resample, the PSD round trip) works exactly as it already does.
  *
- * **Detection is deliberately absent, and the box is supplied by the caller.**
- * There is no `FaceDetector` in this engine, and a Haar cascade or a landmark
- * regressor is a table of trained coefficients — not something that can be
- * written out from first principles. Inventing numbers would produce a detector
- * that looks implemented and finds nothing, which is worse than not having one:
- * the user would blame their photograph. So the face is placed by hand and can
- * be seeded by a real detector later without any of this changing.
+ * **The box is supplied by the caller**: from the detector in
+ * `src/ai/face-finder.js` through `faceBoxFromLandmarks`, or from a selection.
  *
  * The regions inside the box come from facial proportions that are ordinary
  * measured anthropometry rather than model weights — the eye line sits a little
@@ -95,6 +90,21 @@ export function defaultFaceBox(width, height) {
   const h = Math.min(height * 0.62, width * 0.78);
   const w = h * 0.78;
   return { x: (width - w) / 2, y: height * 0.5 - h * 0.55, width: w, height: h };
+}
+
+/**
+ * The face box whose eye line and mouth line land on detected landmarks (eye,
+ * eye, nose, mouth corner, mouth corner). A detector's own box is not usable
+ * here: it frames the face differently from `FACE_PROPORTIONS`.
+ */
+export function faceBoxFromLandmarks([eyeA, eyeB, , mouthA, mouthB]) {
+  const P = FACE_PROPORTIONS;
+  const eyeY = (eyeA.y + eyeB.y) / 2;
+  const mouthY = (mouthA.y + mouthB.y) / 2;
+  // In profile the eyes nearly coincide, so the width never drops below a narrow face.
+  const height = Math.abs(mouthY - eyeY) / (P.mouthLine - P.eyeLine);
+  const width = Math.max(Math.abs(eyeB.x - eyeA.x) / (2 * P.eyeOffset), height * 0.5);
+  return { x: (eyeA.x + eyeB.x) / 2 - width / 2, y: eyeY - P.eyeLine * height, width, height };
 }
 
 /** The feature regions implied by a face box, in image pixels. */

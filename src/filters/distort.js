@@ -3,8 +3,9 @@ import { operableRect, operableSurface } from './run.js';
 import { app } from '../core/app.js';
 import { el, createCanvas, clamp, deg2rad } from '../core/util.js';
 import {
-  FACE_SLIDERS, applyFaceLiquify, faceParamsAreNeutral, defaultFaceBox,
+  FACE_SLIDERS, applyFaceLiquify, faceParamsAreNeutral, defaultFaceBox, faceBoxFromLandmarks,
 } from './face-liquify.js';
+import { findFaces } from '../ai/face-finder.js';
 import './distort.css';
 
 /**
@@ -1167,6 +1168,51 @@ function renderLiquify(container, state, onChange) {
   };
 }
 
+/** Find Face: point the face sliders at a detected face; pressing again takes the next one. */
+function renderFindFace(container, state, onChange) {
+  const status = el('span.pk-hint', { role: 'status', text: 'Or select the face before opening Liquify' });
+  let faces = null;
+  let next = 0;
+  // A face belongs to the picture it was found in, so one remembered from last time is dropped.
+  if (state.face) requestAnimationFrame(() => onChange(null));
+
+  const button = el('button.pk-btn.subtle', {
+    type: 'button', text: 'Find Face', title: 'Find a face for the sliders below, on this computer',
+    onclick: async () => {
+      const doc = app.activeDoc;
+      const surf = doc && operableSurface(doc, doc.activeLayer());
+      if (!surf) return;
+      button.disabled = true;
+      status.textContent = 'Looking for faces…';
+      try {
+        if (!faces) {
+          const rect = operableRect(doc);
+          const region = createCanvas(rect.width, rect.height);
+          region.getContext('2d').drawImage(surf.canvas, -rect.x, -rect.y);
+          faces = (await findFaces(region)).map((f) => {
+            const b = faceBoxFromLandmarks(f.landmarks);
+            return { x: b.x / rect.width, y: b.y / rect.height, width: b.width / rect.width, height: b.height / rect.height };
+          });
+        }
+        if (faces.length) {
+          const at = next % faces.length;
+          next++;
+          onChange(faces[at]);
+          status.textContent = faces.length === 1 ? 'Found the face' : `Face ${at + 1} of ${faces.length}. Press again for the next one`;
+        } else {
+          status.textContent = 'No face found. Select it before opening Liquify instead';
+        }
+      } catch (err) {
+        console.error(err);
+        status.textContent = 'The face finder could not be loaded. Check your connection and try again';
+      } finally {
+        button.disabled = false;
+      }
+    },
+  });
+  container.append(button, status);
+}
+
 registerFilter({
   id: 'liquify',
   name: 'Liquify...',
@@ -1189,17 +1235,12 @@ registerFilter({
     { key: 'mesh', type: 'custom', default: null, render: renderLiquify },
 
     /*
-     * Face-aware sliders. The face is *the region being worked on*: make a
-     * selection round a face and these act on it, otherwise they fall back to a
-     * portrait-framed guess in the middle of the layer.
-     *
-     * That is not a detector, and it is not pretending to be one. There is no
-     * FaceDetector in this engine and a landmark model is a table of trained
-     * coefficients — inventing numbers would give a detector that looks
-     * implemented and finds nothing, which is worse than none because the user
-     * would blame their photograph. Selecting the face is one gesture and it is
-     * honest. See src/filters/face-liquify.js.
+     * Face-aware sliders. Find Face places them on a detected face
+     * (src/ai/face-finder.js). Without it the face is *the region being worked
+     * on*: a selection round a face, or else a portrait-framed guess in the
+     * middle of the layer. See src/filters/face-liquify.js.
      */
+    { key: 'face', type: 'custom', default: null, render: renderFindFace },
     ...FACE_SLIDERS.map((f) => ({
       key: f.key,
       label: f.label,
@@ -1216,7 +1257,7 @@ registerFilter({
     const mesh = faceParamsAreNeutral(p)
       ? brush
       : applyFaceLiquify(
-        faceBoxFor(imageData),
+        faceBoxFor(imageData, p.face),
         p,
         imageData.width,
         imageData.height,
@@ -1228,14 +1269,23 @@ registerFilter({
 });
 
 /**
- * Where the face is, for the sliders above.
+ * Where the face is, for the sliders above: `found` by Find Face, as fractions
+ * of the region, or else a guess.
  *
  * `imageData` is already the region being worked on — Liquify operates on the
  * selection when there is one — so a selection *is* the face box. With no
  * selection the whole layer is the region, and a centred portrait frame is the
  * best available starting point.
  */
-function faceBoxFor(imageData) {
+function faceBoxFor(imageData, found) {
+  if (found) {
+    return {
+      x: found.x * imageData.width,
+      y: found.y * imageData.height,
+      width: found.width * imageData.width,
+      height: found.height * imageData.height,
+    };
+  }
   const doc = app.activeDoc;
   const selected = doc && doc.selection && doc.selection.active;
   return selected

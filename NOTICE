@@ -7,8 +7,13 @@ This repository is a fork of koneb71/pikado
 (https://github.com/koneb71/pikado) by Neiell Care L. Paradiang, MIT.
 CHANGELOG.md lists what this fork changes.
 
-Runtime dependency
-------------------
+Runtime dependencies
+--------------------
+
+onnxruntime-web (MIT), Copyright (c) Microsoft Corporation
+  https://github.com/microsoft/onnxruntime
+  Runs the face detector. Its WebAssembly file is a separate asset that is
+  loaded the first time Find Face is used (src/ai/face-finder.js).
 
 libheif-js 1.23.5 (LGPL-3.0)
   https://github.com/catdad-experiments/libheif-js
@@ -32,6 +37,11 @@ src/vendor/liquid-glass.css
   https://github.com/hwyuanzi/LiquidGlass-UI
   Licence text: src/vendor/liquid-glass.LICENSE. src/ui/glass.js is adapted
   from the same project.
+
+src/vendor/yunet/face_detection_yunet_2023mar.onnx
+  YuNet face detection model by Shiqi Yu (MIT), from
+  https://huggingface.co/opencv/face_detection_yunet
+  Licence text: public/licenses/yunet.txt.
 
 Fonts
 -----
